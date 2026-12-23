@@ -5,7 +5,7 @@ namespace Suite.Convert27;
 
 /// <summary>
 /// Reads an installed Fanatics kit back from the game files and checks the owner's rules, so every kit the tool adds is
-/// verified the same way (2026-11-12): no Adidas shoulder-yoke fabric zone (no dimples), the back-hem tag present, the
+/// verified the same way (2026-11-12): no Adidas yoke or underarm dot fabric (no dimples), the back-hem tag present, the
 /// crest slot empty (the crest is painted), hems and sock stripes within NHL 24's limits, number/letter sheets equal to
 /// the team's own NHL 24 sheets (Arizona → Utah remapped), and NHL 24 stock shine (coefficient) maps only.
 /// </summary>
@@ -56,7 +56,8 @@ public static class FanaticsKitCheck
             var counts = new int[256];
             for (int i = 3; i < color.Pixels.Length; i += 4) counts[color.Pixels[i]]++;
             int n = color.Width * color.Height;
-            if (counts[KitDonor.AdidasYoke] > n * 0.003) bad.Add($"Adidas shoulder-yoke zone (dimples) on {(double)counts[KitDonor.AdidasYoke] / n:P1}");
+            double dots = AdidasFabric.DotShare(color);
+            if (dots > 0.003) bad.Add($"Adidas yoke/underarm dot fabric (dimples) on {dots:P1}");
             if (counts.Count(c => c > n * 0.003) < 2) bad.Add("no fabric zones (whole jersey one fabric)");
             // No hem check: the hems are deliberately not shifted anymore (HemFit off, 2026-11-24 — shifted hems looked
             // wrong), so NHL 27's stripes may run lower than the team's NHL 24 hem by design.

@@ -507,7 +507,8 @@ public static class KitDonor
 
     /// <summary>
     /// NHL 27 map in NHL 24's packing. Colour keeps RGB; its alpha keeps NHL 27's fabric-zone shapes with NHL 24's zone
-    /// values (<see cref="ZoneMap"/>), so a Fanatics jersey has no Adidas shoulder-yoke zone (the dimples) and no marbling.
+    /// values (<see cref="ZoneMap"/>), so a Fanatics jersey has no Adidas dot fabric (the shoulder-yoke holes or the underarm
+    /// dimple mesh, <see cref="IsAdidasDotZone"/>) and no marbling.
     /// A normal keeps X/Y (NHL 27's seams and hem stitching) and takes NHL 24's alpha and blue; with
     /// <paramref name="flattenShading"/> the blue is the donor's plain-fabric level everywhere, so the Adidas yoke seams
     /// baked into the donor's fold shading do not show on a Fanatics jersey.
@@ -518,7 +519,7 @@ public static class KitDonor
         var px = (byte[])nhl27.Pixels.Clone();
         var zones = normal ? null : ZoneMap(nhl27, nhl24);
         // A sheet without fabric zones (Vegas home's NHL 27 plain sheet is alpha 255 everywhere) keeps NHL 24's zone
-        // shapes, with the Adidas shoulder yoke turned into plain body fabric (no dimples on a Fanatics kit).
+        // shapes, with the Adidas yoke and underarm panels turned into plain body fabric (no dimples on a Fanatics kit).
         bool noZones = !normal && HasNoZones(nhl27);
         byte body24 = Mode(nhl24, 3);
         byte flat = Mode(nhl24, 2);
@@ -529,7 +530,7 @@ public static class KitDonor
                 px[i + 2] = flattenShading ? flat : nhl24.Pixels[i + 2];
                 px[i + 3] = nhl24.Pixels[i + 3];
             }
-            else if (noZones) px[i + 3] = nhl24.Pixels[i + 3] == AdidasYoke ? body24 : nhl24.Pixels[i + 3];
+            else if (noZones) px[i + 3] = IsAdidasDotZone(nhl24.Pixels[i + 3], body24) ? body24 : nhl24.Pixels[i + 3];
             else px[i + 3] = nhl24.Pixels[i + 3] == 255 ? (byte)255 : zones![px[i + 3]];
         }
         return new Rgba(nhl27.Width, nhl27.Height, px);
@@ -588,8 +589,11 @@ public static class KitDonor
     /// <summary>Test hook: replaces the per-kit NHL 27 shine list.</summary>
     public static void SetNhl27Shine(IEnumerable<string>? kits) => _nhl27Shine = kits is null ? null : [.. kits];
 
-    /// <summary>NHL 24's Adidas shoulder-yoke fabric zone (the dimpled mesh); Fanatics jerseys have none.</summary>
+    /// <summary>NHL 24's Adidas shoulder-yoke fabric zone (the perforated holes); Fanatics jerseys have none.</summary>
     public const byte AdidasYoke = 73;
+
+    /// <summary>True when a fabric-zone value draws an Adidas dot layer (yoke holes or underarm dimple mesh); see <see cref="AdidasFabric"/>.</summary>
+    public static bool IsAdidasDotZone(int value, int body) => AdidasFabric.IsDotZone(value, body);
 
     static bool HasNoZones(Rgba image)
     {
@@ -609,7 +613,8 @@ public static class KitDonor
     /// NHL 27 fabric-zone value → NHL 24 zone value. Each real NHL 27 zone (at least 0.3% of the sheet) takes the NHL 24
     /// zone it overlaps most on the same sheet layout: body → body, side panels → side panels, collar → collar, 255 → 255.
     /// The two games use different value scales (NHL 27 bodies are 64, 42, 51 or 36; NHL 24's is 36) and NHL 27's
-    /// Fanatics jerseys have no shoulder-yoke zone. Edge pixels between zones take the nearest real zone's value.
+    /// Fanatics jerseys have no Adidas dot fabric: never the yoke holes or the underarm dimple mesh, whose NHL 27 panels
+    /// become plain body fabric. Edge pixels between zones take the nearest real zone's value.
     /// </summary>
     public static byte[] ZoneMap(Rgba nhl27, Rgba nhl24)
     {
@@ -629,8 +634,9 @@ public static class KitDonor
             else
             {
                 // The non-body NHL 24 zone this NHL 27 zone overlaps most; plain body when it overlaps none enough.
-                // Never the Adidas shoulder-yoke zone: it is the dimpled fabric NHL 27's Fanatics cut does not have (NJ alt 12, Tampa alt 4).
-                var best = levels24.Where(z => z != body24 && z != 255 && z != AdidasYoke).OrderByDescending(z => overlap[v, z]).FirstOrDefault(-1);
+                // Never an Adidas dot zone: the yoke holes (NJ alt 12, Tampa alt 4) or the underarm dimple mesh (every kit's
+                // armpits, 2026-12-23) are fabric NHL 27's Fanatics cut does not have.
+                var best = levels24.Where(z => z != body24 && z != 255 && !IsAdidasDotZone(z, body24)).OrderByDescending(z => overlap[v, z]).FirstOrDefault(-1);
                 target[v] = best >= 0 && overlap[v, best] >= count27[v] * 0.2 ? best : body24;
             }
         }
